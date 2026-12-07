@@ -22,6 +22,13 @@ System Settings > Privacy & Security > Open Anyway.
 Allow Screen Recording when prompted and restart Grablin.
 Intel Mac users can build from source using the instructions below.
 
+## Screenshots
+Real editor screenshots using an earlier logo concept as sample content.
+
+![Grablin editor with an arrow and text annotation](docs/screenshots/editor.png)
+
+![Crop mode with an adjustable frame and Apply/Cancel controls](docs/screenshots/crop.png)
+
 ## Quick start
 1. [Install](#install) Grablin and allow **Screen Recording** the first time macOS asks, then restart the app.
 2. Press **Cmd+Shift+2** (or use the menu-bar icon > New Snip) and drag a rectangle. Use the toolbar at the top to switch to a window or the full screen.
@@ -113,6 +120,10 @@ clipboard / auto save > preview card > optional editor.
 
 Settings are stored in UserDefaults of `local.grablin.app`. SwiftUI views avoid `@State`
 so the project builds with the Command Line Tools only.
+
+## Feedback
+Found a bug or have an idea? [Open an issue](https://github.com/TimoerKz/Grablin/issues).
+Include your macOS version, Mac model, and steps to reproduce. Remove personal information from screenshots before posting.
 
 ## Test checklist before a release
 - [ ] Fresh install with `Setup.command`, allow Screen Recording, restart
