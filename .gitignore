@@ -1,0 +1,7 @@
+.DS_Store
+*.log
+Grablin.app/
+_old/
+*.bak
+__pycache__/
+logo/concepts/
