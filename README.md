@@ -12,10 +12,20 @@ with an arrow or a line. Free; donations go to https://ko-fi.com/timoer.
 > build the app yourself on your own Mac, which takes about a minute and costs nothing.
 > See [Install](#install). The source is small and open, so you can read what it does.
 
+## Download
+[Download Grablin 1.8 for Apple Silicon](https://github.com/TimoerKz/Grablin/releases/download/v1.8/Grablin-1.8-macOS-arm64.zip)
+
+Requires macOS 14 or newer and an Apple Silicon Mac (M1 or later).
+Unzip the download, drag `Grablin.app` to Applications, then open it.
+The app is not notarized: if macOS blocks it, try opening it once, then go to
+System Settings > Privacy & Security > Open Anyway.
+Allow Screen Recording when prompted and restart Grablin.
+Intel Mac users can build from source using the instructions below.
+
 ## Quick start
 1. [Install](#install) Grablin and allow **Screen Recording** the first time macOS asks, then restart the app.
 2. Press **Cmd+Shift+2** (or use the menu-bar icon > New Snip) and drag a rectangle. Use the toolbar at the top to switch to a window or the full screen.
-3. Your snip is now **on the clipboard**: paste it anywhere with Cmd+V.
+3. With the default settings, your snip is now **on the clipboard**: paste it anywhere with Cmd+V.
 4. Want to mark it first? Click the pencil on the small preview card to open the editor, draw an arrow or line, then Copy or Save.
 5. Missed it? The clock icon on the preview card (or the menu-bar icon > Recent Snips) shows your latest snips.
 
@@ -124,9 +134,12 @@ so the project builds with the Command Line Tools only.
 - No automated tests
 
 ## Before publishing
-Check the name "Grablin" (BOIP/EUIPO, domain) and choose a license.
+Check the name "Grablin" (BOIP/EUIPO, domain).
 Notarization is not planned: it needs a paid Apple developer account ($99 per year) and
 this is a free hobby project. The README says so, and explains how to build it yourself.
 
 ## Planned
 OCR, delayed snip, scrolling capture, optional numbered steps.
+
+## License
+MIT License. See [LICENSE](LICENSE).
