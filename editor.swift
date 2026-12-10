@@ -2,7 +2,7 @@ import AppKit
 
 enum Tool: Int, CaseIterable {
     // Order = toolbar order. The most used tools come first.
-    case arrow, underline, rectangle, ellipse, text, pen, highlighter, pixelate, crop
+    case pen, highlighter, arrow, underline, rectangle, ellipse, text, pixelate, crop
 
     var title: String {
         switch self {
@@ -584,15 +584,17 @@ final class EditorController: NSObject, NSWindowDelegate, NSPopoverDelegate {
         let copy = NSButton(title: "Copy", image: symbol("doc.on.doc", "Copy"), target: self, action: #selector(copyImage))
         copy.imagePosition = .imageLeading
         copy.toolTip = "Copy to clipboard (⌘C)"
+        let textButton = NSButton(image: symbol("text.viewfinder", "Copy text"), target: self, action: #selector(copyText))
+        textButton.toolTip = "Copy the text in this image"
         let save = NSButton(title: "Save…", image: symbol("square.and.arrow.down", "Save"), target: self, action: #selector(saveImage))
         save.imagePosition = .imageLeading
         save.toolTip = "Save as file (⌘S)"
 
         // Top row: history on the left, output on the right. Below it a row that wraps when the window gets narrow.
         let actions = ActionsBar()
-        actions.set(left: [undo, redo], right: [copy, save])
+        actions.set(left: [undo, redo], right: [textButton, copy, save])
 
-        let drawing = NSStackView(views: [group(0..<4), divider(), group(4..<7), divider(), group(7..<9)])
+        let drawing = NSStackView(views: [group(0..<2), divider(), group(2..<6), divider(), group(6..<9)])
         drawing.spacing = 10
         let flow = FlowBar()
         flow.set([drawing, styleButton])
@@ -698,6 +700,10 @@ final class EditorController: NSObject, NSWindowDelegate, NSPopoverDelegate {
         guard let data = export() else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setData(data, forType: .png)
+    }
+    @objc private func copyText() {
+        canvas.commitText()
+        TextReader.copyText(from: canvas.state.flattened(), near: window.screen)
     }
     @objc private func saveImage() {
         if let data = export() { onSave?(data) }

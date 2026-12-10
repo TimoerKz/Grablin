@@ -1,4 +1,4 @@
-# Grablin 1.8
+# Grablin 2.0
 
 *Grab this.* A small macOS menu-bar screenshot tool: grab, mark up, paste.
 
@@ -13,7 +13,7 @@ with an arrow or a line. Free; donations go to https://ko-fi.com/timoer.
 > See [Install](#install). The source is small and open, so you can read what it does.
 
 ## Download
-[Download Grablin 1.8 for Apple Silicon](https://github.com/TimoerKz/Grablin/releases/download/v1.8/Grablin-1.8-macOS-arm64.zip)
+[Download Grablin 2.0 for Apple Silicon](https://github.com/TimoerKz/Grablin/releases/download/v2.0/Grablin-2.0-macOS-arm64.zip)
 
 Requires macOS 14 or newer and an Apple Silicon Mac (M1 or later).
 Unzip the download, drag `Grablin.app` to Applications, then open it.
@@ -23,11 +23,16 @@ Allow Screen Recording when prompted and restart Grablin.
 Intel Mac users can build from source using the instructions below.
 
 ## Screenshots
-Real editor screenshots using an earlier logo concept as sample content.
+Editor screenshots from version 1.8 using an earlier logo concept as sample content. Version 2.0 also adds Copy text and groups Pen/Highlighter first.
 
 ![Grablin editor with an arrow and text annotation](docs/screenshots/editor.png)
 
 ![Crop mode with an adjustable frame and Apply/Cancel controls](docs/screenshots/crop.png)
+
+## New in 2.0
+- Text mode: select an area, review or edit the recognised text, then copy it. Recognition runs locally with Apple Vision.
+- Quick markup: annotate an open selection before capturing it.
+- Copy text directly from the annotation editor.
 
 ## Quick start
 1. [Install](#install) Grablin and allow **Screen Recording** the first time macOS asks, then restart the app.
@@ -73,9 +78,11 @@ Only do this for a copy from someone you trust. Building it yourself avoids the 
 |---|---|
 | New snip | Cmd+Shift+2 by default (changeable in Settings > Shortcuts) or the menu-bar icon |
 | Full screen | Cmd+Shift+1 by default. Captures the display where the mouse pointer is, not all displays together |
-| While selecting | Toolbar at the top: Rectangle (drag), Window (click one), Full screen (click a display). Keys R, W, F; the last choice is remembered. Return = whole screen, Esc = cancel |
+| While selecting | Toolbar at the top: Rectangle (drag), Window (click one), Full screen (click a display), Text, Quick markup. Keys R, W, F, T, E (or 1 to 5); the last choice is remembered. Return captures the whole display before a region is selected; in an open Text/Quick markup selection it copies text/captures the selection. Esc = cancel |
+| Text | Drag a region. The selection stays open: resize it by its handles or move it by dragging inside. The recognised text appears live in a box under it (Apple Vision, on your Mac, nothing is sent anywhere). Edit it if you like, then Return or "Copy all text". "Line breaks" turns line breaks on or off. Nothing is saved as a snip |
+| Quick markup | Drag a region. The selection stays open on the frozen screen with a bar under it: arrow, line, rectangle, ellipse, text, pen, highlighter, colour, thickness, undo, Capture. Draw directly on the selection, resize it by the handles, then Return or Capture. The result goes the normal way (clipboard, preview card, history). Esc cancels |
 | Preview card | Edit, copy, save, pin; recent-snips icon in the corner; drag the image into another app; drag the dots to move. Stays for 5 seconds up to 5 minutes, or until dismissed (menu: Preview Stays) |
-| Editor | Grouped toolbar. Arrow, line, rectangle, ellipse. Text, pen, highlighter. Pixelate, crop. One round colour button opens colours and a width slider. Crop shows the whole image with a frame and handles; Apply (Return) keeps it, Cancel (Esc) discards |
+| Editor | Grouped toolbar. Pen, highlighter. Arrow, line, rectangle, ellipse. Text, pixelate, crop. Copy text recognises and copies text from the image. One round colour button opens colours and a width slider. Crop shows the whole image with a frame and handles; Apply (Return) keeps it, Cancel (Esc) discards |
 | Recent snips | Ctrl+Option+H, the menu, or the icon on the preview card: window with the last snips (copy, edit, save, delete) |
 | Editor keys | Cmd+Z undo, Shift+Cmd+Z redo, Cmd+C copy, Cmd+S save, Cmd+W close |
 
@@ -112,6 +119,8 @@ permission again. If `codesign` asks for the keychain key, choose "Always Allow"
 | `main.swift` | Preferences, global shortcuts (Carbon), settings window (SwiftUI), selection overlay, capture (ScreenCaptureKit), preview card, menu bar app |
 | `history.swift` | Recent snips: store and window |
 | `editor.swift` | Annotation editor: tools, drawing, undo/redo, crop, pixelate, export |
+| `markup.swift` | The open selection of Text and Quick markup: handles, floating bar, drawing on the frozen screen |
+| `ocr.swift` | Text recognition (Vision), short notices |
 | `build.sh` | Compiler call and `Info.plist` (version number, bundle id `local.grablin.app`) |
 | `Grablin.icns` | App icon |
 
@@ -125,6 +134,8 @@ so the project builds with the Command Line Tools only.
 Found a bug or have an idea? [Open an issue](https://github.com/TimoerKz/Grablin/issues).
 Include your macOS version, Mac model, and steps to reproduce. Remove personal information from screenshots before posting.
 
+See [the 2.0 validation report](docs/release-2.0-validation.md) for completed checks and remaining manual tests.
+
 ## Test checklist before a release
 - [ ] Fresh install with `Setup.command`, allow Screen Recording, restart
 - [ ] Screen permission survives a rebuild
@@ -133,12 +144,14 @@ Include your macOS version, Mac model, and steps to reproduce. Remove personal i
 - [ ] Text, pixelate (check the result is unreadable), crop, undo/redo
 - [ ] Preview: copy, save, pin, unpin, move, drag image out, history icon, all durations including "Until dismissed"
 - [ ] Window mode with overlapping windows
+- [ ] Text mode: recognition, editing, line breaks, resize/move, Return and Esc
+- [ ] Quick markup: tools, undo/redo, screen edges, E and 5, capture and paste
 - [ ] Changed shortcuts still work after a restart
 - [ ] History: limit, Off (deletes), Clear
 - [ ] Both displays, full screen capture, auto save, start at login
 
 ## Known limits
-- No scrolling capture, OCR or screen recording
+- No scrolling capture or screen recording
 - Window mode crops from the screenshot of the display (see above)
 - Annotations cannot be selected or moved afterwards; use undo
 - Not notarized and not signed with an Apple developer certificate: copies downloaded from elsewhere trigger a Gatekeeper warning (see Install). Building it yourself avoids that
@@ -150,7 +163,7 @@ Notarization is not planned: it needs a paid Apple developer account ($99 per ye
 this is a free hobby project. The README says so, and explains how to build it yourself.
 
 ## Planned
-OCR, delayed snip, scrolling capture, optional numbered steps.
+Delayed snip, scrolling capture, optional numbered steps.
 
 ## License
 MIT License. See [LICENSE](LICENSE).

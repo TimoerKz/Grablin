@@ -249,15 +249,30 @@ extension Notification.Name {
 
 // What a click on the frozen screen captures. Remembered between snips.
 enum CaptureMode: Int, CaseIterable {
-    case rectangle, window, fullScreen
+    case rectangle, window, fullScreen, text, markup
 
     var title: String {
         switch self {
         case .rectangle: return "Rectangle"
         case .window: return "Window"
         case .fullScreen: return "Full screen"
+        case .text: return "Text"
+        case .markup: return "Quick markup"
         }
     }
+    var symbol: String {
+        switch self {
+        case .rectangle: return "rectangle.dashed"
+        case .window: return "macwindow"
+        case .fullScreen: return "display"
+        case .text: return "text.viewfinder"
+        case .markup: return "pencil.tip.crop.circle"
+        }
+    }
+    // Rectangle, Text and Quick markup all let you drag a region.
+    var dragsRegion: Bool { self == .rectangle || self == .text || self == .markup }
+    // These two keep the selection open afterwards (resizable, with a floating bar).
+    var keepsOpen: Bool { self == .text || self == .markup }
     static var current: CaptureMode {
         get { CaptureMode(rawValue: Prefs.d.integer(forKey: "captureMode")) ?? .rectangle }
         set {
@@ -273,6 +288,8 @@ final class SelectionView: NSView {
     private var start: NSPoint?
     private var selection = NSRect.zero
     var onDone: ((CGImage?, NSSize) -> Void)?
+    var onCopiedText: ((String) -> Void)?
+    private var session: RegionSession?
 
     init(image: CGImage, size: NSSize, windows: [NSRect]) {
         self.image = image
@@ -307,42 +324,71 @@ final class SelectionView: NSView {
 
     // MARK: toolbar (drawn here, so it is part of the frozen screen)
 
+    private static let barFont = NSFont.systemFont(ofSize: 12.5, weight: .medium)
+
     private var segments: [(mode: CaptureMode, rect: NSRect)] {
-        let width: CGFloat = 104, height: CGFloat = 34, gap: CGFloat = 4, pad: CGFloat = 6
-        let count = CGFloat(CaptureMode.allCases.count)
-        let total = count * width + (count - 1) * gap + 2 * pad
-        let x0 = (bounds.width - total) / 2 + pad
-        let y = bounds.height - 64 - height
+        let height: CGFloat = 32, gap: CGFloat = 2, pad: CGFloat = 5
+        let widths = CaptureMode.allCases.map { mode -> CGFloat in
+            ceil((mode.title as NSString).size(withAttributes: [.font: Self.barFont]).width) + 46
+        }
+        let total = widths.reduce(0, +) + gap * CGFloat(widths.count - 1) + 2 * pad
+        var x = (bounds.width - total) / 2 + pad
+        let y = bounds.height - 56 - height
         return CaptureMode.allCases.enumerated().map { index, mode in
-            (mode, NSRect(x: x0 + CGFloat(index) * (width + gap), y: y, width: width, height: height))
+            defer { x += widths[index] + gap }
+            return (mode, NSRect(x: x, y: y, width: widths[index], height: height))
         }
     }
 
     private var toolbarRect: NSRect {
         guard let first = segments.first?.rect, let last = segments.last?.rect else { return .zero }
-        return first.union(last).insetBy(dx: -6, dy: -6)
+        return first.union(last).insetBy(dx: -5, dy: -5)
+    }
+
+    private func symbolImage(_ name: String, _ tint: NSColor) -> NSImage? {
+        guard let base = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)) else { return nil }
+        return NSImage(size: base.size, flipped: false) { r in
+            base.draw(in: r)
+            tint.set()
+            r.fill(using: .sourceAtop)
+            return true
+        }
     }
 
     private func drawToolbar() {
-        let bar = NSBezierPath(roundedRect: toolbarRect, xRadius: 14, yRadius: 14)
-        NSColor(white: 0.1, alpha: 0.92).setFill()
+        let bar = NSBezierPath(roundedRect: toolbarRect, xRadius: 15, yRadius: 15)
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.45)
+        shadow.shadowBlurRadius = 14
+        shadow.shadowOffset = NSSize(width: 0, height: -3)
+        shadow.set()
+        NSColor(white: 0.17, alpha: 0.97).setFill()
         bar.fill()
-        NSColor(white: 1, alpha: 0.25).setStroke()
+        NSGraphicsContext.restoreGraphicsState()
+        NSColor(white: 1, alpha: 0.28).setStroke()
         bar.lineWidth = 1
         bar.stroke()
         for (mode, rect) in segments {
             let active = mode == CaptureMode.current
             if active {
-                NSColor(white: 1, alpha: 0.22).setFill()
-                NSBezierPath(roundedRect: rect, xRadius: 9, yRadius: 9).fill()
+                NSColor.systemOrange.setFill()
+                NSBezierPath(roundedRect: rect, xRadius: 10, yRadius: 10).fill()
             }
+            let tint = NSColor(white: 1, alpha: active ? 1 : 0.78)
             let attrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: 13, weight: active ? .semibold : .regular),
-                .foregroundColor: NSColor(white: active ? 1 : 0.8, alpha: 1)
+                .font: NSFont.systemFont(ofSize: 12.5, weight: active ? .semibold : .medium),
+                .foregroundColor: tint
             ]
             let text = mode.title as NSString
             let size = text.size(withAttributes: attrs)
-            text.draw(at: NSPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2), withAttributes: attrs)
+            let icon = symbolImage(mode.symbol, tint)
+            let iconWidth = icon?.size.width ?? 0
+            let content = iconWidth + 7 + size.width
+            let x0 = rect.midX - content / 2
+            icon?.draw(at: NSPoint(x: x0, y: rect.midY - (icon?.size.height ?? 0) / 2), from: .zero, operation: .sourceOver, fraction: 1)
+            text.draw(at: NSPoint(x: x0 + iconWidth + 7, y: rect.midY - size.height / 2), withAttributes: attrs)
         }
         let hint = "Esc to cancel" as NSString
         let hintAttrs: [NSAttributedString.Key: Any] = [
@@ -350,7 +396,7 @@ final class SelectionView: NSView {
             .foregroundColor: NSColor(white: 1, alpha: 0.7)
         ]
         let hintSize = hint.size(withAttributes: hintAttrs)
-        hint.draw(at: NSPoint(x: bounds.midX - hintSize.width / 2, y: toolbarRect.minY - hintSize.height - 6), withAttributes: hintAttrs)
+        hint.draw(at: NSPoint(x: bounds.midX - hintSize.width / 2, y: toolbarRect.minY - hintSize.height - 8), withAttributes: hintAttrs)
     }
 
     // MARK: drawing
@@ -360,11 +406,12 @@ final class SelectionView: NSView {
         frozen.draw(in: bounds)
         NSColor.black.withAlphaComponent(0.4).setFill()
         bounds.fill(using: .sourceOver)
+        let selection = session?.selection ?? self.selection
         if !selection.isEmpty {
             frozen.draw(in: selection, from: selection, operation: .copy, fraction: 1)
             NSColor.white.setStroke()
             let outline = NSBezierPath(rect: selection)
-            outline.lineWidth = CaptureMode.current == .rectangle ? 1 : 2
+            outline.lineWidth = CaptureMode.current.dragsRegion ? 1 : 2
             outline.stroke()
             let label = " \(Int(selection.width * scale)) x \(Int(selection.height * scale)) px "
             let attrs: [NSAttributedString.Key: Any] = [
@@ -375,6 +422,7 @@ final class SelectionView: NSView {
             let y = selection.minY > 22 ? selection.minY - 20 : selection.minY + 4
             label.draw(at: NSPoint(x: selection.minX, y: y), withAttributes: attrs)
         }
+        session?.draw()
         drawToolbar()
     }
 
@@ -382,19 +430,21 @@ final class SelectionView: NSView {
 
     private func target(at p: NSPoint) -> NSRect {
         switch CaptureMode.current {
-        case .rectangle: return .zero
+        case .rectangle, .text, .markup: return .zero
         case .window: return windows.first { $0.contains(p) } ?? .zero
         case .fullScreen: return bounds
         }
     }
 
     private func updateHover() {
-        guard CaptureMode.current != .rectangle, let w = window else { return }
+        guard !CaptureMode.current.dragsRegion, let w = window else { return }
         let p = convert(w.mouseLocationOutsideOfEventStream, from: nil)
         selection = bounds.contains(p) && !toolbarRect.contains(p) ? target(at: p) : .zero
     }
 
     @objc private func modeChanged() {
+        session?.teardown()
+        session = nil
         start = nil
         selection = .zero
         updateHover()
@@ -413,7 +463,7 @@ final class SelectionView: NSView {
     // MARK: mouse and keys
 
     override func mouseMoved(with event: NSEvent) {
-        guard CaptureMode.current != .rectangle else { return }
+        guard !CaptureMode.current.dragsRegion else { return }
         let p = convert(event.locationInWindow, from: nil)
         selection = toolbarRect.contains(p) ? .zero : target(at: p)
         needsDisplay = true
@@ -428,7 +478,12 @@ final class SelectionView: NSView {
             return
         }
         if toolbarRect.contains(p) { return }
-        if CaptureMode.current != .rectangle {
+        if let s = session {
+            if s.mouseDown(p) { return }
+            s.teardown()
+            session = nil
+        }
+        if !CaptureMode.current.dragsRegion {
             if !selection.isEmpty { complete(selection) }
             return
         }
@@ -438,6 +493,10 @@ final class SelectionView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if let s = session, s.isTracking {
+            s.mouseDragged(convert(event.locationInWindow, from: nil))
+            return
+        }
         guard let s = start else { return }
         let p = convert(event.locationInWindow, from: nil)
         selection = NSRect(x: min(s.x, p.x), y: min(s.y, p.y),
@@ -446,13 +505,24 @@ final class SelectionView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if let s = session, s.isTracking { s.mouseUp(); return }
         guard start != nil else { return }
         start = nil
         guard selection.width > 2, selection.height > 2 else { return }
-        complete(selection)
+        if CaptureMode.current.keepsOpen { startSession() } else { complete(selection) }
+    }
+
+    private func startSession() {
+        let s = RegionSession(view: self, image: image, scale: scale, mode: CaptureMode.current, selection: selection)
+        s.onFinish = { [weak self] result, size in self?.onDone?(result, size) }
+        s.onCopy = { [weak self] text in self?.onCopiedText?(text) }
+        session = s
+        needsDisplay = true
+        window?.makeFirstResponder(self)
     }
 
     override func keyDown(with event: NSEvent) {
+        if let s = session, s.keyDown(event) { return }
         switch Int(event.keyCode) {
         case kVK_Escape: onDone?(nil, .zero)
         case kVK_Return: onDone?(image, bounds.size)   // whole screen
@@ -461,6 +531,8 @@ final class SelectionView: NSView {
             case "r", "1": CaptureMode.current = .rectangle
             case "w", "2": CaptureMode.current = .window
             case "f", "3": CaptureMode.current = .fullScreen
+            case "t", "4": CaptureMode.current = .text
+            case "e", "5": CaptureMode.current = .markup
             default: break
             }
         }
@@ -984,11 +1056,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             view.onDone = { [weak self] result, size in
                 DispatchQueue.main.async { self?.finish(result, size, screen) }
             }
+            view.onCopiedText = { [weak self] text in
+                DispatchQueue.main.async { self?.finishCopied(text, screen) }
+            }
             window.contentView = view
             window.makeKeyAndOrderFront(nil)
             window.makeFirstResponder(view)
             overlays.append(window)
         }
+    }
+
+    // Text mode: no snip is kept, only the (possibly edited) recognised text goes to the clipboard.
+    private func finishCopied(_ text: String, _ screen: NSScreen) {
+        overlays.forEach { $0.orderOut(nil) }
+        overlays.removeAll()
+        NSApp.hide(nil)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        let words = text.split { $0.isWhitespace }.count
+        Toast.show("Copied \(words) word\(words == 1 ? "" : "s")", on: screen)
     }
 
     private func finish(_ image: CGImage?, _ size: NSSize, _ screen: NSScreen) {
